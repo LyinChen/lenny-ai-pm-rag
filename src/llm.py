@@ -28,3 +28,21 @@ def chat_json(system, user, model=CHAT_MODEL, retries=4):
             print("  调用出错，重试:", str(e)[:80])
             time.sleep(3 * 2 ** i)
     raise RuntimeError("大模型调用连续失败")
+
+
+
+def chat_text(system, user, model=CHAT_MODEL, max_tokens=800, retries=4):
+    for i in range(retries):
+        try:
+            r = _client.chat.completions.create(
+                model=model, temperature=0, max_tokens=max_tokens,
+                messages=[{"role": "system", "content": system},
+                          {"role": "user", "content": user}])
+            if r.usage:
+                USAGE["in"] += r.usage.prompt_tokens
+                USAGE["out"] += r.usage.completion_tokens
+            return r.choices[0].message.content or ""
+        except Exception as e:
+            print("  调用出错，重试:", str(e)[:80])
+            time.sleep(3 * 2 ** i)
+    raise RuntimeError("大模型调用连续失败")
