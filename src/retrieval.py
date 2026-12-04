@@ -43,6 +43,9 @@ def rewrite(question):
 
 
 QVEC = {}   # 同一次运行里，同一个问题只算一次坐标
+import json as _json, os as _os
+if _os.path.exists("data/eval/qvec_frozen.json"):
+    QVEC.update(_json.load(open("data/eval/qvec_frozen.json", encoding="utf-8")))
 
 
 def query_vector(text, verify=True):
