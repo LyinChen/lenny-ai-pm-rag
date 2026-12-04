@@ -62,10 +62,36 @@ def query_vector(text, verify=True):
     return v.tolist()
 
 
-def dense(query, n=20):
+def dense_ann(query, n=20):
+    """旧的近似检索，保留用于复现 Day 6 的历史记录，不再作为判据。"""
     r = col.query(query_embeddings=[query_vector(query)], n_results=n,
                   include=["distances"])
     return list(zip(r["ids"][0], r["distances"][0]))
+
+
+_QIDS, _QE = None, None
+
+
+def _exact_matrix():
+    global _QIDS, _QE
+    if _QE is None:
+        got = col.get(include=["embeddings"])
+        E = np.array(got["embeddings"], dtype=np.float32)
+        E /= np.linalg.norm(E, axis=1, keepdims=True)
+        _QIDS, _QE = got["ids"], E
+    return _QIDS, _QE
+
+
+def dense(query, n=20):
+    """精确余弦检索：同一个问题在任何进程都是同一个结果。
+    2,806 条语料全量比较约 1.7 毫秒；语料涨到两万条以上再考虑换回 dense_ann。"""
+    ids, E = _exact_matrix()
+    v = np.asarray(query_vector(query), dtype=np.float32)
+    v = v / np.linalg.norm(v)
+    sims = E @ v
+    order = np.argsort(-sims, kind="stable")[:n]
+    return [(ids[i], float(1.0 - sims[i])) for i in order]
+
 
 
 
