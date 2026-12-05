@@ -1,3 +1,7 @@
+"""Day 8 的一次性核查：30 题的前 5，精确 / Chroma / 日志三者是否一致。
+Day 8 起 dense() 已是精确检索，"精确 vs Chroma"这一路恒等，保留作历史记录。
+用法：PYTHONPATH=src python src/diagnostics/check_ann_all.py
+"""
 import json
 
 import numpy as np

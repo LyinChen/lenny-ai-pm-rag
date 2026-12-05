@@ -12,4 +12,5 @@ __pycache__/
 
 # 含访谈原文片段，由脚本本地再生成
 docs/judge-spotcheck.md
+docs/judge-spotcheck-latest.md
 docs/retrieval-check-day4.md

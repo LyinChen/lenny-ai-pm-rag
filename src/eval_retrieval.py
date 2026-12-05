@@ -71,7 +71,7 @@ def main():
                 rows.append({"qid": q["id"], "p": name, "labels": labels, "ids": res["ids"],
                              "queries": res.get("queries")})
 
-    out = ["# Day 5 检索评测结果\n",
+    out = ["# 检索评测结果（脚本自动生成，每次运行覆盖；历史结论看 docs/day5-summary.md）\n",
            "评审：大模型（DeepSeek-V3.2），待人工抽检校准。A=改进前（原问题+向量），B=改进后（改写+混合）\n",
            "## 汇总（20 道库内题）\n", "| 指标 | A 改进前 | B 改进后 |", "|---|---|---|"]
     mA = metrics([r for r in rows if r["p"] == "A"])
@@ -92,7 +92,7 @@ def main():
             "| 题号 | 类型 | A 原问题 | B 改写后（取最小） |", "|---|---|---|---|"]
     out += [f"| {i} | {t} | {a:.3f} | {b:.3f} |" for i, t, a, b in dists]
     out.append(f"\n本次大模型用量：输入 {USAGE['in']} token，输出 {USAGE['out']} token（以账单为准）")
-    Path("docs/day5-results.md").write_text("\n".join(out), encoding="utf-8")
+    Path("docs/eval-retrieval-latest.md").write_text("\n".join(out), encoding="utf-8")
     print("\n".join(out[:12]))
 
     # 抽检：三种判断各取最多 4 条，打乱后让你盲评
@@ -111,8 +111,8 @@ def main():
         md += [f"## [#{i}] 问题：{x['q']}", f"来源：《{ch['title']}》 {ch['start_ts'] or ''}\n",
                ch["text"], "\n你的判断：\n"]
         key[str(i)] = {"label": x["label"], "reason": x["reason"]}
-    Path("docs/judge-spotcheck.md").write_text("\n".join(md), encoding="utf-8")
-    Path("data/eval/spotcheck_key.json").write_text(json.dumps(key, ensure_ascii=False), encoding="utf-8")
+    Path("docs/judge-spotcheck-latest.md").write_text("\n".join(md), encoding="utf-8")
+    Path("data/eval/spotcheck_key_latest.json").write_text(json.dumps(key, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

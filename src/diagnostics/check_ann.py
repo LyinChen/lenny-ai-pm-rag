@@ -1,3 +1,7 @@
+"""Day 6/7 的位次对照探针：同一条查询，精确位次 vs Chroma 前 100 内的位次（12 次）。
+Day 8 起 dense() 已是精确检索，这个对照只能复现历史现象，不再作判据。
+用法：PYTHONPATH=src python src/diagnostics/check_ann.py
+"""
 import numpy as np
 
 import retrieval as R

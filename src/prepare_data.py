@@ -80,9 +80,9 @@ def clean_newsletter(body):
     cut_at = len(body)
     for p in CUT_PATTERNS:
         m = p.search(body)
-        re.compile(r"^##\s*📣\s*Join Lenny", re.M),
         if m:
             cut_at = min(cut_at, m.start())
+    n = 0                                   # 没截断时"告别语行"就是 0；原写法在 else 分支会用到未定义的 n
     if cut_at < len(body):
         cut_log.append(f"{wc(body[cut_at:])}词 | {body[cut_at:cut_at+70]!r}")
         stats["newsletter结尾(词)"] += wc(body[cut_at:])

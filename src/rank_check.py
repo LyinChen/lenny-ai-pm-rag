@@ -1,4 +1,8 @@
-"""Day 6 体检（零评审版）：只测"重排把块挪到哪"，不新增任何块级评审。
+"""重排体检（零评审版）：只测"重排把块挪到哪"，不新增任何块级评审。
+
+输出文件由 OUT 决定：默认写 docs/day9-rerank-exact.md，
+ONLY=... 时写 docs/day9-rerank-exact-partial.md。
+Day 6 的记录（docs/day6-results.md）已冻结，不再被覆盖。
 
 能回答：无关块有没有被挤出前 5？相关块有没有被保住？前 5 换了几个新块？
 不能回答：换进来的新块好不好（需要新评审，留到回答级验收）。
@@ -22,7 +26,10 @@ POOL = int(os.getenv("POOL", "20"))
 LIMIT = int(os.getenv("LIMIT", "20"))
 SKIP_PROBES = os.getenv("SKIP_PROBES") == "1"
 ONLY = [x for x in os.getenv("ONLY", "").split(",") if x]
-OUT = Path("docs/day6-results-partial.md" if ONLY else "docs/day6-results.md")
+# 输出另起新文件：day6-results.md / -partial.md 已冻结为历史记录，
+# 内含人工更正的说明，不能再被脚本整份覆盖。
+OUT = Path("docs/day9-rerank-exact-partial.md" if ONLY else "docs/day9-rerank-exact.md")
+TITLE = "Day 9 精排实验（精确检索，零评审版）" + ("（部分题）" if ONLY else "")
 
 
 def main():
@@ -83,7 +90,7 @@ def main():
     top_lo, top_hi = min(t[0] for t in tops), max(t[0] for t in tops)
     bot_lo, bot_hi = min(t[1] for t in tops), max(t[1] for t in tops)
 
-    out = ["# Day 6 重排记录（零评审版）\n",
+    out = [f"# {TITLE}\n",
            "本文件不含任何新评审：位移用的是 Day 5 缓存里已有的块标签（v2 标准）。\n",
            "## 1. 口径自检\n"]
     if n == 20:
