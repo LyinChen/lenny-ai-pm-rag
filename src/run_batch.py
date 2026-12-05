@@ -5,7 +5,7 @@
 
 用法（仓库根目录，先 source .venv/bin/activate）：
   PYTHONPATH=src python src/run_batch.py data/logs/qa_day9_e0.jsonl
-不传参数默认写 data/logs/qa_log.jsonl。
+必须指定日志文件名，基线文件会被拒绝。
 """
 import json
 import sys
@@ -14,7 +14,11 @@ from pathlib import Path
 import answer as A
 from eval_retrieval import load_questions
 
-log = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/logs/qa_log.jsonl")
+if len(sys.argv) < 2:
+    sys.exit("用法: python src/run_batch.py <日志文件>（必须显式指定；基线文件 qa_log.jsonl 不允许使用）")
+log = Path(sys.argv[1])
+if log.name in ("qa_log.jsonl", "qa_log_baseline_v1.jsonl"):
+    sys.exit("拒绝写入基线文件。请换一个新文件名，例如 data/logs/qa_day9_e0.jsonl")
 log.parent.mkdir(parents=True, exist_ok=True)
 
 
