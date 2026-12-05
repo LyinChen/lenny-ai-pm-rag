@@ -1,8 +1,15 @@
 import json
 import re
+from pathlib import Path
 
-key = json.load(open("data/eval/spotcheck_key.json", encoding="utf-8"))
-text = open("docs/judge-spotcheck.md", encoding="utf-8").read()
+
+def pick(latest, old):
+    """Day 8 起评测脚本改输出 -latest 文件；老文件还在就用老的。"""
+    return Path(latest) if Path(latest).exists() else Path(old)
+
+
+key = json.load(open(pick("data/eval/spotcheck_key_latest.json", "data/eval/spotcheck_key.json"), encoding="utf-8"))
+text = open(pick("docs/judge-spotcheck-latest.md", "docs/judge-spotcheck.md"), encoding="utf-8").read()
 LABEL = re.compile(r"部分相关|相关|无关")
 mine = {}
 for block in text.split("## [#")[1:]:
