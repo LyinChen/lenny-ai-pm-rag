@@ -11,7 +11,7 @@ import retrieval as R
 from llm import USAGE, chat_text
 
 THRESHOLD = 0.47  # 临时距离警戒线（超过这个数就说明库里没找到）
-DEFAULT_LOG = Path("data/logs/qa_log.jsonl")
+DEFAULT_LOG = Path("data/logs/qa_log_dev.jsonl")
 
 # 前台分拣词库：问候、道谢、告别、自我介绍
 _GREET = r"(你好|您好|哈喽|嗨|早上好|下午好|晚上好|在吗|hi|hello|hey)"

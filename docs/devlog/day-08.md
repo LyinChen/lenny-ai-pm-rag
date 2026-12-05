@@ -11,6 +11,7 @@
 5. 排查"Boris 好块时有时无"：先后查了问法措辞（check_q19_text.py）、近似搜索是否漏块（check_ann_all.py）。
 6. 把搜索改成精确搜索，并验收三项：前 5 与旧记录一致、三个进程输出一致、进池率与 Day 6 一致。
 7. 读原文做失败归因（show_cited.py、find_candidates.py）。
+8. 收尾：新增 `src/run_batch.py`——逐题调用 `answer()`、单题报错不中断、账本里已有的题自动跳过；把"跑 30 题"这件事从一次性手敲固定成一条命令。
 
 ## 学到的概念（大白话）
 - **基线（Baseline）**：改任何东西之前先存一份"现在是什么样"，之后所有改动都跟它比。
@@ -29,6 +30,8 @@
 - `src/check_q19_text.py`：看问法措辞对好块位次的影响。
 - `src/show_cited.py`：把回答引用的原文打出来核对。
 - `src/retrieval.py`（修改）：dense 改为精确搜索，旧版保留为 dense_ann，并加载冻结向量。
+- `src/run_batch.py`：批量跑 30 题，单题容错、已跑过的跳过；Day 9 起统一用它（Baseline v1 不是它生成的，见下节）。
+- `src/diagnostics/probe_ann_flip.py`：单进程探针，看近似检索这次查不查得到好块，用来量化漏块。
 
 ## 关键数据
 - 30 题路径：回答 19、提示词关拒答 6、距离关拒答 3、闲聊 2。
@@ -37,6 +40,17 @@
 - 用量：输入 63,712，输出 3,658 token，粗算约 0.28 元，账单 ¥___。
 - 精确搜索验收：前 5 不同 0 题，距离最大差 0.000001；三个进程输出一致；进池率 5/5/6/7。
 - 冻结向量：相似度最低 0.999933。
+
+## 复现命令（30 题记录是怎么来的）
+
+- **今天的 30 条记录不是 `run_batch.py` 生成的。** 当天是临时写了个循环，逐题调用 `answer.answer(问题, qid=..., qtype=..., log_path="data/logs/qa_log.jsonl")`，每跑完一题打印一个 `DONE`；这个循环**没有落盘**，能查到的痕迹只有账本 `data/logs/qa_log.jsonl` 和终端输出 `data/logs/day8-run-1203-2004.log`。
+- `src/run_batch.py` 是当天收尾才补的，功能等价（同样逐题调用 `answer()`、写同一本账），并多了两条：单题报错不中断、账本里已有记录自动跳过。**它没有参与 Baseline v1 的生成，Day 9 实验 0 起才用。**
+- 以后要重跑这 30 题（会跳过账本里已有的题，所以想从零跑就换个文件名）：
+
+```bash
+PYTHONPATH=src python src/run_batch.py data/logs/qa_log.jsonl                       # 补跑缺的题
+PYTHONPATH=src python src/run_batch.py data/logs/qa_day9_e0.jsonl 2>&1 | tee data/logs/run_batch_e0.txt   # 从零跑一份新的
+```
 
 ## 发现
 1. **25/30 要打折**：A 档 17 题"通过"只代表引用编号合规，已读原文的题里至少 5 题内容有问题（Q05、Q08、Q14、Q23、Q25，另有 Q01 依据较弱）。

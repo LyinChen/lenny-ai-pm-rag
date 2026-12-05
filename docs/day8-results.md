@@ -2,6 +2,7 @@
 
 配置：中文原问题 → 精确向量检索取前 5 → 最近距离 > 0.47 拒答 → DeepSeek-V3.2 只依据这 5 段回答 → 程序拼出处。
 使用冻结的查询向量（data/eval/qvec_frozen.json）。原始输出：data/logs/qa_log.jsonl、day8-run-*.log、day8-analysis*.txt（均不入库）。
+生成方式：逐题调用 `answer.answer()`（当天为临时循环，脚本未落盘）；从 Day 9 起统一用 `src/run_batch.py`，命令见 `docs/devlog/day-08.md`「复现命令」。
 
 ## 1. 路径分布（30 题）
 | 路径 | 题数 |
