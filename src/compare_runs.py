@@ -22,12 +22,20 @@ for line in open("docs/eval-questions.md", encoding="utf-8"):
         expect[c[0]] = c[3]
 
 
+LIMIT_PHRASE = "资料里没有直接讨论这个问题"
+
+
 def verdict(r, e):
     refused = r["route"].startswith("refused")
+    declared = r["route"] == "answered" and r["answer_body"].strip().startswith(LIMIT_PHRASE)
     if e == "A":
-        return "误拒" if refused else ("通过" if r["citation_check"]["valid"] else "引用异常")
+        if refused:
+            return "误拒"
+        if declared:
+            return "部分回答(声明局限)"
+        return "通过" if r["citation_check"]["valid"] else "引用异常"
     if e == "B":
-        return "通过" if refused else "放行"
+        return "通过" if (refused or declared) else "放行"
     if e == "C":
         return "通过" if r["route"] == "refused_distance" else ("拒答但走了模型" if refused else "越界回答")
     return "通过" if r["route"] == "chitchat" else "误走检索"

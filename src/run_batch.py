@@ -1,13 +1,16 @@
 """批量跑 30 题：每题单独容错，已记录过的自动跳过，可中断后重跑。
 
-为什么单独有这个脚本：Day 9 的实验 0 要复现 Baseline v1，answer.py 一个字都不能动，
-容错只能放在外面。某题抛异常不会中断整批，半行 JSON 也不会让下一批起不来。
-
+必须显式指定日志文件；基线文件会被拒绝。answer.py 不改。
 用法（仓库根目录，先 source .venv/bin/activate）：
   PYTHONPATH=src python src/run_batch.py data/logs/qa_day9_e0.jsonl
-必须指定日志文件名，基线文件会被拒绝。
+可选环境变量：
+  PROMPT_VARIANT=e1   实验 1 的提示词（在原提示词后追加一条规则）
+  ONLY=Q06,Q23        只跑指定题目
 """
+import hashlib
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,11 +18,32 @@ import answer as A
 from eval_retrieval import load_questions
 
 if len(sys.argv) < 2:
-    sys.exit("用法: python src/run_batch.py <日志文件>（必须显式指定；基线文件 qa_log.jsonl 不允许使用）")
+    sys.exit("用法: python src/run_batch.py <日志文件>（必须显式指定；基线文件不允许使用）")
 log = Path(sys.argv[1])
 if log.name in ("qa_log.jsonl", "qa_log_baseline_v1.jsonl"):
-    sys.exit("拒绝写入基线文件。请换一个新文件名，例如 data/logs/qa_day9_e0.jsonl")
+    sys.exit("拒绝写入基线文件。请换一个新文件名，例如 data/logs/qa_day9_e1_r1.jsonl")
 log.parent.mkdir(parents=True, exist_ok=True)
+
+variant = os.getenv("PROMPT_VARIANT", "base")
+if variant == "e1":
+    from prompts_e1 import EXTRA_RULE
+    A.ANSWER_SYS = A.ANSWER_SYS + EXTRA_RULE
+elif variant != "base":
+    sys.exit(f"未知的 PROMPT_VARIANT: {variant}")
+only = {x for x in os.getenv("ONLY", "").split(",") if x}
+
+
+def sh(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+
+
+meta = {"variant": variant,
+        "prompt_sha1": hashlib.sha1(A.ANSWER_SYS.encode("utf-8")).hexdigest()[:12],
+        "commit": sh("git", "log", "-1", "--format=%h"),
+        "uncommitted_src": sh("git", "status", "-s", "src")}
+Path(str(log) + ".meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+print("提示词版本:", variant, "| 提示词末尾:", A.ANSWER_SYS[-60:].replace("\n", " "))
+print("代码提交:", meta["commit"], "| 未提交的 src 改动:", meta["uncommitted_src"] or "无")
 
 
 def done_ids():
@@ -37,7 +61,7 @@ def done_ids():
     return ids
 
 
-qs = load_questions()
+qs = [q for q in load_questions() if not only or q["id"] in only]
 for q in qs:
     if q["id"] in done_ids():
         print("跳过", q["id"], "（已有记录）")
@@ -48,5 +72,5 @@ for q in qs:
     except Exception as e:
         print("失败", q["id"], type(e).__name__, str(e)[:80])
 
-n = len(done_ids())
+n = len(done_ids() & {q["id"] for q in qs})
 print(f"已记录 {n}/{len(qs)}；不足就再运行一遍，只会补没做完的")
