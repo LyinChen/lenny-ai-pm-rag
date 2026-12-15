@@ -1,10 +1,11 @@
 """批量跑 30 题：每题单独容错，已记录过的自动跳过，可中断后重跑。
-
-必须显式指定日志文件；基线文件会被拒绝。answer.py 不改。
+必须显式指定日志文件；基线文件会被拒绝。回答逻辑（提示词、拒答）不在这里改。
 用法（仓库根目录，先 source .venv/bin/activate）：
-  PYTHONPATH=src python src/run_batch.py data/logs/qa_day9_e0.jsonl
+  PYTHONPATH=src python src/run_batch.py data/logs/qa_day9_e2_r1.jsonl
 可选环境变量：
-  PROMPT_VARIANT=e1   实验 1 的提示词（在原提示词后追加一条规则）
+  PROMPT_VARIANT=e1   实验 1 的提示词
+  RETRIEVAL=rerank    实验 2：先取 POOL 个，用重排序挑前 5（默认 base）
+  POOL=20             候选池大小
   ONLY=Q06,Q23        只跑指定题目
 """
 import hashlib
@@ -21,7 +22,7 @@ if len(sys.argv) < 2:
     sys.exit("用法: python src/run_batch.py <日志文件>（必须显式指定；基线文件不允许使用）")
 log = Path(sys.argv[1])
 if log.name in ("qa_log.jsonl", "qa_log_baseline_v1.jsonl"):
-    sys.exit("拒绝写入基线文件。请换一个新文件名，例如 data/logs/qa_day9_e1_r1.jsonl")
+    sys.exit("拒绝写入基线文件。请换一个新文件名，例如 data/logs/qa_day9_e2_r1.jsonl")
 log.parent.mkdir(parents=True, exist_ok=True)
 
 variant = os.getenv("PROMPT_VARIANT", "base")
@@ -30,6 +31,14 @@ if variant == "e1":
     A.ANSWER_SYS = A.ANSWER_SYS + EXTRA_RULE
 elif variant != "base":
     sys.exit(f"未知的 PROMPT_VARIANT: {variant}")
+
+retrieval = os.getenv("RETRIEVAL", "base")
+if retrieval not in ("base", "rerank"):
+    sys.exit(f"未知的 RETRIEVAL: {retrieval}")
+if retrieval == "rerank":
+    if variant != "base":
+        sys.exit("实验 2 只改检索，提示词必须是 base")
+    os.environ.setdefault("RETRIEVAL_LOG", str(log) + ".retr.jsonl")
 only = {x for x in os.getenv("ONLY", "").split(",") if x}
 
 
@@ -38,11 +47,13 @@ def sh(*cmd):
 
 
 meta = {"variant": variant,
+        "retrieval": retrieval,
+        "pool": os.getenv("POOL", "20") if retrieval == "rerank" else None,
         "prompt_sha1": hashlib.sha1(A.ANSWER_SYS.encode("utf-8")).hexdigest()[:12],
         "commit": sh("git", "log", "-1", "--format=%h"),
         "uncommitted_src": sh("git", "status", "-s", "src")}
 Path(str(log) + ".meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-print("提示词版本:", variant, "| 提示词末尾:", A.ANSWER_SYS[-60:].replace("\n", " "))
+print("提示词版本:", variant, "| 检索方式:", retrieval, "| 提示词末尾:", A.ANSWER_SYS[-40:].replace("\n", " "))
 print("代码提交:", meta["commit"], "| 未提交的 src 改动:", meta["uncommitted_src"] or "无")
 
 
@@ -62,6 +73,7 @@ def done_ids():
 
 
 qs = [q for q in load_questions() if not only or q["id"] in only]
+failed = []
 for q in qs:
     if q["id"] in done_ids():
         print("跳过", q["id"], "（已有记录）")
@@ -70,7 +82,8 @@ for q in qs:
         A.answer(q["q"], qid=q["id"], qtype=q["type"], log_path=log)
         print("完成", q["id"])
     except Exception as e:
+        failed.append(q["id"])
         print("失败", q["id"], type(e).__name__, str(e)[:80])
 
 n = len(done_ids() & {q["id"] for q in qs})
-print(f"已记录 {n}/{len(qs)}；不足就再运行一遍，只会补没做完的")
+print(f"已记录 {n}/{len(qs)}；失败 {failed or '无'}；不足就再运行一遍，只会补没做完的")

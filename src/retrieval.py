@@ -124,3 +124,54 @@ def pipeline(question, top=5):
         best = min(best, d[0][1])
         lists += [[c for c, _ in d], [c for c, _ in bm25(q)]]
     return {"queries": qs, "ids": rrf(lists, top=top), "best_distance": best}
+
+
+# ---------------- Day 9 实验 2：检索入口开关 ----------------
+import json as _json
+import os as _os
+import time as _time
+from pathlib import Path as _Path
+
+
+def retrieve(question, top=5, gate=None):
+    """answer.py 的检索入口：返回 (前 top 段 [(块号, 向量距离)], 闸门用的距离)。
+    RETRIEVAL=base（默认）：与以前完全一致，等于 dense(question, top)。
+    RETRIEVAL=rerank：精确取 POOL（默认 20）个，用重排序挑前 top 个。
+      闸门距离永远是候选池里最近的向量距离，重排分数不参与；
+      闸门距离已经大于 gate（会被距离关拒答）时，不调用重排序。
+    环境变量 RETRIEVAL_LOG 指定一个文件，就把每次检索的细节追加进去。
+    """
+    mode = _os.getenv("RETRIEVAL", "base")
+    t0 = _time.time()
+    info = {"question": question, "mode": mode}
+    if mode == "base":
+        res = dense(question, top)
+        gate_dist = float(res[0][1])
+    elif mode == "rerank":
+        pool_n = int(_os.getenv("POOL", "20"))
+        pool = dense(question, pool_n)
+        gate_dist = float(pool[0][1])
+        info["pool"] = [[c, round(d, 6)] for c, d in pool]
+        if gate is not None and gate_dist > gate:
+            res = pool[:top]
+            info["skipped"] = "距离关会拒答，未调用重排序"
+        else:
+            from rerank import USAGE as _RU, rerank as _rerank   # 放在函数里，避免循环导入
+            dist = dict(pool)
+            u0, t1 = _RU["in"], _time.time()
+            ranked = sorted(_rerank(question, [c for c, _ in pool]), key=lambda x: -x[1])
+            info["rerank_sec"] = round(_time.time() - t1, 3)
+            info["rerank_tokens"] = _RU["in"] - u0
+            info["reranked"] = [[c, round(s, 6)] for c, s in ranked]
+            res = [(c, dist[c]) for c, _ in ranked[:top]]
+    else:
+        raise ValueError(f"未知的 RETRIEVAL: {mode}")
+    info["gate_distance"] = round(gate_dist, 6)
+    info["top"] = [c for c, _ in res]
+    info["retrieval_sec"] = round(_time.time() - t0, 3)
+    path = _os.getenv("RETRIEVAL_LOG")
+    if path:
+        _Path(path).parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(_json.dumps(info, ensure_ascii=False) + "\n")
+    return res, gate_dist

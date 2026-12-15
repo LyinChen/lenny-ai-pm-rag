@@ -131,9 +131,8 @@ def answer(
         })
     else:
         # 单路向量检索取前 5 张卡片
-        top5 = R.dense(question, n=5)
+        top5, best_dist = R.retrieve(question, gate=THRESHOLD)
         fp = vec_fingerprint(R.QVEC[question])
-        best_dist = float(top5[0][1])
         hits = [
             {"rank": i, "chunk_id": cid, "distance": round(float(dist), 6)}
             for i, (cid, dist) in enumerate(top5, 1)
