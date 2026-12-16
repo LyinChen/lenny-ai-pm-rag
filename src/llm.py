@@ -31,7 +31,7 @@ def chat_json(system, user, model=CHAT_MODEL, retries=4):
 
 
 
-def chat_text(system, user, model=CHAT_MODEL, max_tokens=800, retries=4):
+def chat_text(system, user, model=CHAT_MODEL, max_tokens=800, retries=2):
     for i in range(retries):
         try:
             r = _client.chat.completions.create(
@@ -46,3 +46,8 @@ def chat_text(system, user, model=CHAT_MODEL, max_tokens=800, retries=4):
             print("  调用出错，重试:", str(e)[:80])
             time.sleep(3 * 2 ** i)
     raise RuntimeError("大模型调用连续失败")
+
+
+# ---- Day 10：给模型调用加超时（原默认读超时 600 秒、重试 2 次，曾造成一次 610 秒的卡顿）----
+import httpx as _httpx
+_client = _client.with_options(timeout=_httpx.Timeout(60.0, connect=5.0), max_retries=0)
