@@ -2,6 +2,9 @@
 ask(question, history) 始终返回记录字典，不抛异常。
 history = [{"q": 上一轮问题, "a": 上一轮回答正文}]，只用最近 1 轮。
 """
+import re
+import retrieval as R
+EXPAND = re.compile(r"例子|举例|举个|展开|详细|再说|还有吗|更多|细说")
 import json
 import time
 from datetime import datetime, timezone
@@ -42,7 +45,7 @@ def ask(question, history=None, log_path=CHAT_LOG):
     in0, out0 = USAGE["in"], USAGE["out"]
     history = (history or [])[-1:]
     q = (question or "").strip()
-    standalone, note = q, None
+    standalone, note, excl = q, None, set()
     try:
         if not q:
             raise ValueError("空问题")
@@ -51,11 +54,17 @@ def ask(question, history=None, log_path=CHAT_LOG):
                 standalone = condense(history, q)
             except Exception as e:                       # 保底：改写失败，用原问题继续
                 standalone, note = q, f"condense_failed: {type(e).__name__}: {str(e)[:80]}"
-        rec = dict(A.answer(standalone, log_path=None))
+            if EXPAND.search(q):                          # 要例子/展开：排除上一轮已用过的块
+                excl = set(history[-1].get("hit_ids", []))
+        R.EXCLUDE = excl
+        try:
+            rec = dict(A.answer(standalone, log_path=None))
+        finally:
+            R.EXCLUDE = set()
     except Exception as e:                               # 保底：回答失败，返回友好提示
         rec, note = _error_record(), f"{type(e).__name__}: {str(e)[:100]}"
     rec.update({"asked": q, "standalone": standalone, "rewritten": standalone != q,
-                "history_turns": len(history), "error": note,
+                "history_turns": len(history), "error": note, "excluded": len(excl),
                 "latency_total_sec": round(time.perf_counter() - t0, 3),
                 "tokens_in_total": USAGE["in"] - in0, "tokens_out_total": USAGE["out"] - out0,
                 "timestamp": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")})

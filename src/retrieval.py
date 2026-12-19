@@ -132,7 +132,7 @@ import os as _os
 import time as _time
 from pathlib import Path as _Path
 
-
+EXCLUDE = set()   # 追问要例子时，由 chat.py 临时填入上一轮的块号
 def retrieve(question, top=5, gate=None):
     """answer.py 的检索入口：返回 (前 top 段 [(块号, 向量距离)], 闸门用的距离)。
     RETRIEVAL=base（默认）：与以前完全一致，等于 dense(question, top)。
@@ -145,8 +145,9 @@ def retrieve(question, top=5, gate=None):
     t0 = _time.time()
     info = {"question": question, "mode": mode}
     if mode == "base":
-        res = dense(question, top)
-        gate_dist = float(res[0][1])
+        allres = dense(question, top + len(EXCLUDE))
+        gate_dist = float(allres[0][1])          # 距离关仍看全库最近的一块
+        res = [x for x in allres if x[0] not in EXCLUDE][:top]
     elif mode == "rerank":
         pool_n = int(_os.getenv("POOL", "20"))
         pool = dense(question, pool_n)
