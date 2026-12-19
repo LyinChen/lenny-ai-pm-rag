@@ -26,9 +26,9 @@ if log.name in ("qa_log.jsonl", "qa_log_baseline_v1.jsonl"):
 log.parent.mkdir(parents=True, exist_ok=True)
 
 variant = os.getenv("PROMPT_VARIANT", "base")
-if variant == "e1":
-    from prompts_e1 import EXTRA_RULE
-    A.ANSWER_SYS = A.ANSWER_SYS + EXTRA_RULE
+if variant in ("e1", "e3"):
+    import importlib
+    A.ANSWER_SYS = A.ANSWER_SYS + importlib.import_module(f"prompts_{variant}").EXTRA_RULE
 elif variant != "base":
     sys.exit(f"未知的 PROMPT_VARIANT: {variant}")
 
