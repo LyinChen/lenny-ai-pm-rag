@@ -15,6 +15,9 @@ from llm import USAGE, chat_text
 
 CHAT_LOG = Path("data/logs/chat_log_dev.jsonl")
 FRIENDLY_ERROR = "服务暂时繁忙，请稍后再试一次。"
+import threading
+_LOCK = threading.Lock()
+NO_MORE = "关于这个话题，我没有找到更多可以展开的资料。你可以换个角度问，或者把问题问得更具体一些。"
 
 CONDENSE_SYS = (
     "你负责把用户的追问改写成一个不依赖上文、可以单独检索的中文问题。\n"
@@ -56,11 +59,15 @@ def ask(question, history=None, log_path=CHAT_LOG):
                 standalone, note = q, f"condense_failed: {type(e).__name__}: {str(e)[:80]}"
             if EXPAND.search(q):                          # 要例子/展开：排除上一轮已用过的块
                 excl = set(history[-1].get("hit_ids", []))
-        R.EXCLUDE = excl
-        try:
-            rec = dict(A.answer(standalone, log_path=None))
-        finally:
-            R.EXCLUDE = set()
+        with _LOCK:                                       # EXCLUDE 是全局变量，请求排队，避免多人串话
+            R.EXCLUDE = excl
+            try:
+                rec = dict(A.answer(standalone, log_path=None))
+            finally:
+                R.EXCLUDE = set()
+        if excl and rec.get("route") == "refused_prompt":
+            rec["final_output"] = NO_MORE                 # 要展开却没有更多：不要说"知识库里没找到"
+            rec["expand_no_more"] = True
     except Exception as e:                               # 保底：回答失败，返回友好提示
         rec, note = _error_record(), f"{type(e).__name__}: {str(e)[:100]}"
     rec.update({"asked": q, "standalone": standalone, "rewritten": standalone != q,
